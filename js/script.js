@@ -4,78 +4,86 @@ const navMenu = document.querySelector('.nav-menu');
 const navLinks = document.querySelectorAll('.nav-menu a');
 const revealItems = document.querySelectorAll('.reveal');
 const filterButtons = document.querySelectorAll('.filter-btn');
-const eventCards = document.querySelectorAll('.event-card');
+const eventCards = document.querySelectorAll('.timeline-grid .event-card');
 const messageForm = document.querySelector('#messageForm');
-const year = document.querySelector('#year');
 
-if (year) year.textContent = new Date().getFullYear();
+for (const year of document.querySelectorAll('#year')) year.textContent = new Date().getFullYear();
 
-function setHeaderState() {
-  if (!header) return;
-  header.classList.toggle('scrolled', window.scrollY > 10);
+function updateHeader() {
+  if (header) header.classList.toggle('scrolled', window.scrollY > 10);
 }
+updateHeader();
+window.addEventListener('scroll', updateHeader, {passive: true});
 
-setHeaderState();
-window.addEventListener('scroll', setHeaderState, { passive: true });
-
+function closeMenu() {
+  if (!navMenu || !navToggle) return;
+  navMenu.classList.remove('open');
+  navToggle.setAttribute('aria-expanded', 'false');
+  navToggle.setAttribute('aria-label', 'Open menu');
+  document.body.classList.remove('menu-open');
+}
 if (navToggle && navMenu) {
   navToggle.addEventListener('click', () => {
-    const isOpen = navMenu.classList.toggle('open');
-    navToggle.setAttribute('aria-expanded', String(isOpen));
-    document.body.classList.toggle('menu-open', isOpen);
+    const open = !navMenu.classList.contains('open');
+    navMenu.classList.toggle('open', open);
+    navToggle.setAttribute('aria-expanded', String(open));
+    navToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    document.body.classList.toggle('menu-open', open);
   });
-
-  navLinks.forEach((link) => {
-    link.addEventListener('click', () => {
-      navMenu.classList.remove('open');
-      navToggle.setAttribute('aria-expanded', 'false');
-      document.body.classList.remove('menu-open');
-    });
+  for (const link of navLinks) link.addEventListener('click', closeMenu);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && navMenu.classList.contains('open')) {
+      closeMenu();
+      navToggle.focus();
+    }
+  });
+  document.addEventListener('click', event => {
+    if (navMenu.classList.contains('open') && !header.contains(event.target)) closeMenu();
+  });
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 760) closeMenu();
   });
 }
 
-if ('IntersectionObserver' in window) {
-  const revealObserver = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
+if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
       if (entry.isIntersecting) {
         entry.target.classList.add('visible');
-        revealObserver.unobserve(entry.target);
+        observer.unobserve(entry.target);
       }
-    });
-  }, { threshold: 0.12 });
-
-  revealItems.forEach((item) => revealObserver.observe(item));
+    }
+  }, {threshold: 0.08});
+  for (const item of revealItems) observer.observe(item);
 } else {
-  revealItems.forEach((item) => item.classList.add('visible'));
+  for (const item of revealItems) item.classList.add('visible');
 }
 
-filterButtons.forEach((button) => {
+for (const button of filterButtons) {
   button.addEventListener('click', () => {
     const filter = button.dataset.filter;
-
-    filterButtons.forEach((btn) => btn.classList.remove('active'));
-    button.classList.add('active');
-
-    eventCards.forEach((card) => {
-      const types = (card.dataset.type || '').split(' ');
-      const shouldShow = filter === 'all' || types.includes(filter);
-      card.classList.toggle('hidden', !shouldShow);
-    });
+    for (const btn of filterButtons) {
+      const active = btn === button;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    for (const card of eventCards) {
+      const types = (card.dataset.type || '').split(/\s+/);
+      card.classList.toggle('hidden', filter !== 'all' && !types.includes(filter));
+    }
   });
-});
+}
 
 if (messageForm) {
-  messageForm.addEventListener('submit', (event) => {
+  messageForm.addEventListener('submit', event => {
     event.preventDefault();
-
-    const formData = new FormData(messageForm);
-    const name = String(formData.get('name') || '').trim();
-    const email = String(formData.get('email') || '').trim();
-    const message = String(formData.get('message') || '').trim();
-
+    if (!messageForm.reportValidity()) return;
+    const data = new FormData(messageForm);
+    const name = String(data.get('name') || '').trim();
+    const email = String(data.get('email') || '').trim();
+    const message = String(data.get('message') || '').trim();
     const subject = encodeURIComponent(`AIMMS website inquiry from ${name}`);
     const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}`);
-
     window.location.href = `mailto:AIMMS301@gmail.com?subject=${subject}&body=${body}`;
   });
 }
